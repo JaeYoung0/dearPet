@@ -18,9 +18,9 @@
 |-----|------|
 | **Flutter 버전** | 3.x (최신 stable) |
 | **언어** | Dart |
-| **상태관리** | Riverpod (Recoil 대체) + flutter_query (React Query 대체) |
+| **상태관리** | GetX (상태관리 + 라우팅 + 의존성 주입 올인원) |
 | **백엔드** | Firebase (기존 유지) |
-| **아키텍처** | Clean Architecture |
+| **아키텍처** | GetX Pattern (Controller + Binding + View) |
 
 ---
 
@@ -30,9 +30,9 @@
 
 | React Native | Flutter | 비고 |
 |-------------|---------|------|
-| `react-navigation` | `go_router` | 선언적 라우팅 |
-| `recoil` | `riverpod` | 유사한 atom 기반 상태관리 |
-| `react-query` | `flutter_query` 또는 `riverpod` | 서버 상태 캐싱 |
+| `react-navigation` | `get` (GetX) | GetX 내장 라우팅 |
+| `recoil` | `get` (GetX) | GetxController + Obx 반응형 상태관리 |
+| `react-query` | `get` (GetX) | GetxController에서 비동기 상태 관리 |
 | `@react-native-firebase/*` | `firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_storage` | 동일 Firebase |
 | `react-hook-form` + `yup` | `flutter_form_builder` + `form_builder_validators` | 폼 관리 |
 | `react-native-reanimated` | Flutter 기본 애니메이션 | 내장 지원 |
@@ -59,18 +59,14 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # GetX (상태관리 + 라우팅 + 의존성 주입)
+  get: ^4.6.6
+
   # Firebase
   firebase_core: ^2.24.0
   firebase_auth: ^4.16.0
   cloud_firestore: ^4.14.0
   firebase_storage: ^11.6.0
-
-  # 상태관리
-  flutter_riverpod: ^2.4.9
-  riverpod_annotation: ^2.3.3
-
-  # 라우팅
-  go_router: ^13.0.0
 
   # 소셜 로그인
   google_sign_in: ^6.2.1
@@ -89,7 +85,7 @@ dependencies:
 
   # 유틸리티
   dio: ^5.4.0
-  shared_preferences: ^2.2.2
+  get_storage: ^2.1.1          # GetX 로컬 스토리지
   uuid: ^4.3.1
   intl: ^0.18.1
   image_picker: ^1.0.7
@@ -98,20 +94,26 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
-  riverpod_generator: ^2.3.9
-  build_runner: ^2.4.8
 ```
 
 ---
 
 ## 3. 폴더 구조 설계
 
-### Flutter 프로젝트 구조 (Clean Architecture)
+### Flutter 프로젝트 구조 (GetX Pattern)
 
 ```
 lib/
 ├── main.dart                    # 진입점
-├── app.dart                     # MaterialApp 설정
+│
+├── app/                         # 앱 설정
+│   ├── routes/
+│   │   ├── app_pages.dart       # GetX 라우트 정의
+│   │   └── app_routes.dart      # 라우트 이름 상수
+│   ├── bindings/
+│   │   └── initial_binding.dart # 초기 의존성 바인딩
+│   └── themes/
+│       └── app_theme.dart       # 테마 설정
 │
 ├── core/                        # 공통 코어
 │   ├── constants/
@@ -120,105 +122,108 @@ lib/
 │   ├── utils/
 │   │   ├── adjust_size.dart     # 반응형 크기
 │   │   └── extensions.dart      # Dart 확장
-│   ├── router/
-│   │   └── app_router.dart      # go_router 설정
-│   └── providers/
-│       └── app_providers.dart   # 전역 Provider
+│   └── services/
+│       ├── firebase_service.dart    # Firebase 초기화
+│       └── storage_service.dart     # GetStorage 서비스
 │
-├── features/                    # 기능별 모듈
-│   ├── auth/                    # 인증 기능
-│   │   ├── data/
-│   │   │   ├── models/
-│   │   │   │   └── user_model.dart
-│   │   │   ├── repositories/
-│   │   │   │   └── auth_repository_impl.dart
-│   │   │   └── datasources/
-│   │   │       └── firebase_auth_datasource.dart
-│   │   ├── domain/
-│   │   │   ├── entities/
-│   │   │   │   └── user_entity.dart
-│   │   │   ├── repositories/
-│   │   │   │   └── auth_repository.dart
-│   │   │   └── usecases/
-│   │   │       ├── sign_in_with_google.dart
-│   │   │       ├── sign_in_with_kakao.dart
-│   │   │       └── sign_in_with_apple.dart
-│   │   └── presentation/
-│   │       ├── providers/
-│   │       │   └── auth_provider.dart
-│   │       ├── screens/
-│   │       │   ├── login_screen.dart
-│   │       │   ├── sign_up_screen.dart
-│   │       │   └── welcome_screen.dart
-│   │       └── widgets/
-│   │           └── social_login_button.dart
-│   │
-│   ├── posts/                   # 포스트 기능
-│   │   ├── data/
-│   │   │   ├── models/
-│   │   │   │   └── post_model.dart
-│   │   │   ├── repositories/
-│   │   │   │   └── post_repository_impl.dart
-│   │   │   └── datasources/
-│   │   │       └── firestore_post_datasource.dart
-│   │   ├── domain/
-│   │   │   ├── entities/
-│   │   │   │   └── post_entity.dart
-│   │   │   ├── repositories/
-│   │   │   │   └── post_repository.dart
-│   │   │   └── usecases/
-│   │   │       ├── fetch_posts.dart
-│   │   │       ├── create_post.dart
-│   │   │       └── delete_post.dart
-│   │   └── presentation/
-│   │       ├── providers/
-│   │       │   └── posts_provider.dart
-│   │       ├── screens/
-│   │       │   ├── feed_screen.dart
-│   │       │   ├── post_card_screen.dart
-│   │       │   └── my_feed_screen.dart
-│   │       └── widgets/
-│   │           ├── post_thumbnail.dart
-│   │           └── post_card.dart
-│   │
-│   ├── user/                    # 사용자 프로필
-│   │   ├── data/
-│   │   ├── domain/
-│   │   └── presentation/
-│   │       └── screens/
-│   │           ├── additional_info_screen.dart
-│   │           └── my_info_screen.dart
-│   │
-│   ├── healing/                 # 치유 가이드
-│   │   └── presentation/
-│   │       └── screens/
-│   │           └── healing_guide_screen.dart
-│   │
-│   └── settings/                # 설정
-│       └── presentation/
-│           └── screens/
-│               ├── setting_screen.dart
-│               ├── notice_screen.dart
-│               ├── donation_screen.dart
-│               └── privacy_screen.dart
+├── data/                        # 데이터 레이어
+│   ├── models/
+│   │   ├── user_model.dart
+│   │   └── post_model.dart
+│   ├── repositories/
+│   │   ├── auth_repository.dart
+│   │   ├── user_repository.dart
+│   │   └── post_repository.dart
+│   └── providers/               # API/Firebase 데이터 소스
+│       ├── firebase_auth_provider.dart
+│       ├── firestore_provider.dart
+│       └── storage_provider.dart
 │
-├── shared/                      # 공유 컴포넌트
-│   ├── widgets/
-│   │   ├── modals/
-│   │   │   ├── root_modal.dart
-│   │   │   └── basic_modal.dart
-│   │   ├── avatar/
-│   │   │   └── avatar.dart
-│   │   ├── header/
-│   │   │   └── custom_header.dart
-│   │   ├── layout/
-│   │   │   └── screen_layout.dart
-│   │   ├── form/
-│   │   │   └── custom_input.dart
-│   │   └── loading/
-│   │       └── loading_indicator.dart
-│   └── providers/
-│       └── modal_provider.dart
+├── modules/                     # 기능별 모듈 (GetX Pattern)
+│   ├── auth/                    # 인증 모듈
+│   │   ├── bindings/
+│   │   │   └── auth_binding.dart
+│   │   ├── controllers/
+│   │   │   └── auth_controller.dart
+│   │   └── views/
+│   │       ├── login_view.dart
+│   │       ├── sign_up_view.dart
+│   │       └── welcome_view.dart
+│   │
+│   ├── home/                    # 홈(우주) 모듈
+│   │   ├── bindings/
+│   │   │   └── home_binding.dart
+│   │   ├── controllers/
+│   │   │   └── home_controller.dart
+│   │   └── views/
+│   │       └── universe_view.dart
+│   │
+│   ├── feed/                    # 피드 모듈
+│   │   ├── bindings/
+│   │   │   └── feed_binding.dart
+│   │   ├── controllers/
+│   │   │   ├── feed_controller.dart
+│   │   │   └── post_controller.dart
+│   │   └── views/
+│   │       ├── feed_view.dart
+│   │       ├── post_card_view.dart
+│   │       └── my_feed_view.dart
+│   │
+│   ├── user/                    # 사용자 모듈
+│   │   ├── bindings/
+│   │   │   └── user_binding.dart
+│   │   ├── controllers/
+│   │   │   └── user_controller.dart
+│   │   └── views/
+│   │       ├── additional_info_view.dart
+│   │       └── my_info_view.dart
+│   │
+│   ├── healing/                 # 치유 가이드 모듈
+│   │   ├── bindings/
+│   │   │   └── healing_binding.dart
+│   │   ├── controllers/
+│   │   │   └── healing_controller.dart
+│   │   └── views/
+│   │       └── healing_guide_view.dart
+│   │
+│   ├── settings/                # 설정 모듈
+│   │   ├── bindings/
+│   │   │   └── settings_binding.dart
+│   │   ├── controllers/
+│   │   │   └── settings_controller.dart
+│   │   └── views/
+│   │       ├── settings_view.dart
+│   │       ├── notice_view.dart
+│   │       ├── donation_view.dart
+│   │       └── privacy_view.dart
+│   │
+│   └── main/                    # 메인 탭바 모듈
+│       ├── bindings/
+│       │   └── main_binding.dart
+│       ├── controllers/
+│       │   └── main_controller.dart
+│       └── views/
+│           └── main_view.dart   # BottomNavigationBar
+│
+├── global/                      # 전역 컨트롤러
+│   └── controllers/
+│       ├── auth_global_controller.dart  # 전역 인증 상태
+│       └── modal_controller.dart        # 모달 관리
+│
+├── widgets/                     # 공유 위젯
+│   ├── modals/
+│   │   ├── root_modal.dart
+│   │   └── basic_modal.dart
+│   ├── avatar/
+│   │   └── avatar_widget.dart
+│   ├── header/
+│   │   └── custom_header.dart
+│   ├── layout/
+│   │   └── screen_layout.dart
+│   ├── form/
+│   │   └── custom_input.dart
+│   └── loading/
+│       └── loading_widget.dart
 │
 └── firebase_options.dart        # FlutterFire 설정
 ```
@@ -244,108 +249,134 @@ lib/
 | 11 | 설정 | `screens/Setting/` | `features/settings/presentation/screens/setting_screen.dart` | 낮음 |
 | 12-18 | 기타 | ... | ... | 낮음 |
 
-### 4.2 네비게이션 구조 (go_router)
+### 4.2 네비게이션 구조 (GetX)
 
 ```dart
-// lib/core/router/app_router.dart
-final goRouter = GoRouter(
-  initialLocation: '/',
-  redirect: (context, state) {
-    final isLoggedIn = /* auth state */;
-    final isOnboarding = /* onboarding state */;
+// lib/app/routes/app_routes.dart
+abstract class Routes {
+  static const WELCOME = '/welcome';
+  static const LOGIN = '/login';
+  static const SIGN_UP = '/sign-up';
+  static const ADDITIONAL_INFO = '/additional-info';
+  static const MAIN = '/main';
+  static const FEED = '/feed';
+  static const POST_DETAIL = '/post/:id';
+  static const HEALING_GUIDE = '/healing-guide';
+  static const MY_FEED = '/my-feed';
+  static const SETTINGS = '/settings';
+}
 
-    if (!isLoggedIn) {
-      return '/welcome';
-    }
-    if (!isOnboarding) {
-      return '/additional-info';
-    }
-    return null;
-  },
-  routes: [
+// lib/app/routes/app_pages.dart
+class AppPages {
+  static const INITIAL = Routes.WELCOME;
+
+  static final routes = [
     // 인증 라우트
-    GoRoute(
-      path: '/welcome',
-      builder: (context, state) => const WelcomeScreen(),
+    GetPage(
+      name: Routes.WELCOME,
+      page: () => const WelcomeView(),
+      binding: AuthBinding(),
     ),
-    GoRoute(
-      path: '/login',
-      builder: (context, state) => const LoginScreen(),
+    GetPage(
+      name: Routes.LOGIN,
+      page: () => const LoginView(),
+      binding: AuthBinding(),
     ),
-    GoRoute(
-      path: '/sign-up',
-      builder: (context, state) => const SignUpScreen(),
+    GetPage(
+      name: Routes.SIGN_UP,
+      page: () => const SignUpView(),
+      binding: AuthBinding(),
     ),
-    GoRoute(
-      path: '/additional-info',
-      builder: (context, state) => const AdditionalInfoScreen(),
+    GetPage(
+      name: Routes.ADDITIONAL_INFO,
+      page: () => const AdditionalInfoView(),
+      binding: UserBinding(),
     ),
 
     // 메인 앱 (하단 탭)
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) {
-        return MainScaffold(navigationShell: navigationShell);
-      },
-      branches: [
-        // 우주 탭
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/universe',
-              builder: (context, state) => const UniverseScreen(),
-            ),
-          ],
+    GetPage(
+      name: Routes.MAIN,
+      page: () => const MainView(),
+      binding: MainBinding(),
+      children: [
+        GetPage(
+          name: Routes.FEED,
+          page: () => const FeedView(),
+          binding: FeedBinding(),
         ),
-        // 내 반려동물 탭
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/my-pet',
-              builder: (context, state) => const MyPetScreen(),
-            ),
-          ],
+        GetPage(
+          name: Routes.POST_DETAIL,
+          page: () => const PostCardView(),
+          binding: FeedBinding(),
         ),
-        // 피드 탭
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/feed',
-              builder: (context, state) => const FeedScreen(),
-              routes: [
-                GoRoute(
-                  path: 'post/:id',
-                  builder: (context, state) => PostCardScreen(
-                    postId: state.pathParameters['id']!,
-                  ),
-                ),
-                GoRoute(
-                  path: 'healing-guide',
-                  builder: (context, state) => const HealingGuideScreen(),
-                ),
-              ],
-            ),
-          ],
+        GetPage(
+          name: Routes.HEALING_GUIDE,
+          page: () => const HealingGuideView(),
+          binding: HealingBinding(),
         ),
-        // 설정 탭
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/settings',
-              builder: (context, state) => const SettingScreen(),
-            ),
-          ],
+        GetPage(
+          name: Routes.SETTINGS,
+          page: () => const SettingsView(),
+          binding: SettingsBinding(),
         ),
       ],
     ),
-  ],
-);
+  ];
+}
+
+// lib/main.dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await GetStorage.init();
+
+  // 전역 컨트롤러 등록
+  Get.put(AuthGlobalController(), permanent: true);
+
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return GetMaterialApp(
+      title: 'DearPet',
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      initialRoute: AppPages.INITIAL,
+      getPages: AppPages.routes,
+      initialBinding: InitialBinding(),
+    );
+  }
+}
+```
+
+### 4.3 GetX 네비게이션 사용법
+
+```dart
+// 화면 이동
+Get.toNamed(Routes.LOGIN);
+
+// 파라미터와 함께 이동
+Get.toNamed(Routes.POST_DETAIL, arguments: {'postId': '123'});
+
+// 이전 화면으로 돌아가기
+Get.back();
+
+// 모든 이전 화면 제거하고 이동
+Get.offAllNamed(Routes.MAIN);
+
+// 현재 화면 교체
+Get.offNamed(Routes.MAIN);
 ```
 
 ---
 
 ## 5. 상태관리 마이그레이션
 
-### 5.1 Recoil → Riverpod 변환
+### 5.1 Recoil → GetX 변환
 
 **React Native (Recoil):**
 ```typescript
@@ -356,25 +387,43 @@ export const userStatus = atom<UserModel | null>({
 })
 ```
 
-**Flutter (Riverpod):**
+**Flutter (GetX):**
 ```dart
-// lib/features/auth/presentation/providers/auth_provider.dart
-@riverpod
-class AuthNotifier extends _$AuthNotifier {
-  @override
-  UserEntity? build() => null;
+// lib/global/controllers/auth_global_controller.dart
+class AuthGlobalController extends GetxController {
+  // 반응형 상태 (Rx)
+  final Rxn<UserModel> user = Rxn<UserModel>();
 
+  // 상태 접근
+  UserModel? get currentUser => user.value;
+  bool get isLoggedIn => user.value != null;
+
+  // 상태 변경 메서드
   Future<void> signIn(AuthCredential credential) async {
-    state = await ref.read(signInUseCaseProvider)(credential);
+    final authRepository = Get.find<AuthRepository>();
+    user.value = await authRepository.signIn(credential);
   }
 
   void signOut() {
-    state = null;
+    user.value = null;
+    Get.offAllNamed(Routes.WELCOME);
+  }
+}
+
+// 사용 예시 (View에서)
+class ProfileView extends GetView<AuthGlobalController> {
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final user = controller.currentUser;
+      if (user == null) return const LoginPrompt();
+      return Text('안녕하세요, ${user.displayName}님');
+    });
   }
 }
 ```
 
-### 5.2 React Query → Riverpod AsyncValue
+### 5.2 React Query → GetX Controller
 
 **React Native (React Query):**
 ```typescript
@@ -391,23 +440,138 @@ function usePosts(licenseId?: string) {
 }
 ```
 
-**Flutter (Riverpod):**
+**Flutter (GetX):**
 ```dart
-// lib/features/posts/presentation/providers/posts_provider.dart
-@riverpod
-Future<List<PostEntity>> posts(PostsRef ref, {String? licenseId}) async {
-  final repository = ref.watch(postRepositoryProvider);
-  return repository.fetchPosts(licenseId: licenseId);
+// lib/modules/feed/controllers/feed_controller.dart
+class FeedController extends GetxController {
+  final PostRepository _postRepository = Get.find<PostRepository>();
+
+  // 반응형 상태
+  final RxList<PostModel> posts = <PostModel>[].obs;
+  final RxBool isLoading = false.obs;
+  final RxString? error = RxString('');
+
+  @override
+  void onInit() {
+    super.onInit();
+    fetchPosts();
+  }
+
+  Future<void> fetchPosts({String? licenseId}) async {
+    try {
+      isLoading.value = true;
+      error.value = '';
+
+      final result = await _postRepository.fetchPosts(licenseId: licenseId);
+      posts.assignAll(result);
+    } catch (e) {
+      error.value = e.toString();
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> refresh() async {
+    await fetchPosts();
+  }
 }
 
-// 사용 예시
-final postsAsync = ref.watch(postsProvider(licenseId: userId));
+// lib/modules/feed/bindings/feed_binding.dart
+class FeedBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<FeedController>(() => FeedController());
+  }
+}
 
-postsAsync.when(
-  data: (posts) => PostsList(posts: posts),
-  loading: () => const LoadingIndicator(),
-  error: (error, stack) => ErrorWidget(error: error),
-);
+// lib/modules/feed/views/feed_view.dart
+class FeedView extends GetView<FeedController> {
+  const FeedView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (controller.error.value.isNotEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('오류: ${controller.error.value}'),
+                ElevatedButton(
+                  onPressed: controller.refresh,
+                  child: const Text('다시 시도'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: controller.refresh,
+          child: ListView.builder(
+            itemCount: controller.posts.length,
+            itemBuilder: (context, index) {
+              return PostCard(post: controller.posts[index]);
+            },
+          ),
+        );
+      }),
+    );
+  }
+}
+```
+
+### 5.3 GetX 의존성 주입 (Binding)
+
+```dart
+// lib/app/bindings/initial_binding.dart
+class InitialBinding extends Bindings {
+  @override
+  void dependencies() {
+    // Repository 등록
+    Get.lazyPut<AuthRepository>(() => AuthRepository(), fenix: true);
+    Get.lazyPut<PostRepository>(() => PostRepository(), fenix: true);
+    Get.lazyPut<UserRepository>(() => UserRepository(), fenix: true);
+
+    // 전역 컨트롤러는 main.dart에서 permanent로 등록
+  }
+}
+
+// lib/modules/auth/bindings/auth_binding.dart
+class AuthBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<AuthController>(() => AuthController());
+  }
+}
+```
+
+### 5.4 GetX 반응형 상태 타입
+
+```dart
+// 단일 값
+final count = 0.obs;                    // RxInt
+final name = ''.obs;                    // RxString
+final isLoading = false.obs;            // RxBool
+final user = Rxn<UserModel>();          // Rxn<T> (nullable)
+
+// 컬렉션
+final posts = <PostModel>[].obs;        // RxList<T>
+final userMap = <String, UserModel>{}.obs;  // RxMap<K, V>
+
+// 값 변경
+count.value = 10;
+name.value = 'DearPet';
+posts.add(newPost);
+posts.assignAll(newPosts);
+
+// UI에서 구독 (자동 리빌드)
+Obx(() => Text('Count: ${count.value}'));
 ```
 
 ---
@@ -534,9 +698,9 @@ const { openModal, closeModal } = useModal();
 openModal({ type: 'basic', props: { title: '확인', ... } });
 ```
 
-**Flutter:**
+**Flutter (GetX):**
 ```dart
-// lib/shared/widgets/modals/basic_modal.dart
+// lib/widgets/modals/basic_modal.dart
 class BasicModal extends StatelessWidget {
   final String title;
   final String content;
@@ -544,24 +708,28 @@ class BasicModal extends StatelessWidget {
   final VoidCallback? onCancel;
 
   const BasicModal({
+    super.key,
     required this.title,
     required this.content,
     this.onConfirm,
     this.onCancel,
   });
 
-  static Future<void> show(BuildContext context, {
+  // GetX 다이얼로그로 표시
+  static Future<void> show({
     required String title,
     required String content,
     VoidCallback? onConfirm,
+    VoidCallback? onCancel,
   }) {
-    return showDialog(
-      context: context,
-      builder: (context) => BasicModal(
+    return Get.dialog(
+      BasicModal(
         title: title,
         content: content,
         onConfirm: onConfirm,
+        onCancel: onCancel,
       ),
+      barrierDismissible: false,
     );
   }
 
@@ -574,14 +742,14 @@ class BasicModal extends StatelessWidget {
         if (onCancel != null)
           TextButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              Get.back();
               onCancel?.call();
             },
             child: const Text('취소'),
           ),
         TextButton(
           onPressed: () {
-            Navigator.of(context).pop();
+            Get.back();
             onConfirm?.call();
           },
           child: const Text('확인'),
@@ -590,6 +758,18 @@ class BasicModal extends StatelessWidget {
     );
   }
 }
+
+// 사용 예시
+BasicModal.show(
+  title: '삭제 확인',
+  content: '정말 삭제하시겠습니까?',
+  onConfirm: () => controller.deletePost(),
+  onCancel: () {},
+);
+
+// GetX 내장 스낵바/다이얼로그
+Get.snackbar('알림', '저장되었습니다');
+Get.defaultDialog(title: '확인', middleText: '계속하시겠습니까?');
 ```
 
 ### 7.2 캐러셀 컴포넌트
@@ -632,8 +812,8 @@ class HealingCarousel extends StatelessWidget {
 - [ ] 기본 테마 및 스타일 설정
 
 ### Phase 2: 코어 인프라 (2단계)
-- [ ] 라우터 설정 (go_router)
-- [ ] Riverpod Provider 설정
+- [ ] GetX 라우터 설정 (GetMaterialApp, AppPages)
+- [ ] GetX Binding 및 Controller 구조 설정
 - [ ] Firebase 서비스 연동
 - [ ] 공통 위젯 구현 (Modal, Header, Layout)
 
