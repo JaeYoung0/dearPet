@@ -1,0 +1,61 @@
+name: dear_pet
+description: DearPet - 반려동물 추도 SNS 앱
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # GetX (상태관리 + 라우팅 + 의존성 주입)
+  get: ^4.6.6
+
+  # Firebase
+  firebase_core: ^2.24.0
+  firebase_auth: ^4.16.0
+  cloud_firestore: ^4.14.0
+  firebase_storage: ^11.6.0
+
+  # 소셜 로그인
+  google_sign_in: ^6.2.1
+  kakao_flutter_sdk: ^1.8.0
+  sign_in_with_apple: ^5.0.0
+
+  # UI
+  cached_network_image: ^3.3.1
+  carousel_slider: ^4.2.1
+  flutter_svg: ^2.0.9
+  video_player: ^2.8.2
+
+  # 폼
+  flutter_form_builder: ^9.2.0
+  form_builder_validators: ^9.1.0
+
+  # 유틸리티
+  dio: ^5.4.0
+  get_storage: ^2.1.1
+  uuid: ^4.3.1
+  intl: ^0.18.1
+  image_picker: ^1.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+
+  fonts:
+    - family: Sofia
+      fonts:
+        - asset: assets/fonts/Sofia-Regular.ttf
+        - asset: assets/fonts/Sofia-Bold.ttf
+          weight: 700
